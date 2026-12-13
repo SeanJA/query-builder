@@ -6,7 +6,10 @@ namespace Tests\SeanJA\Sql;
 
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
+use SeanJA\Sql\Comparison;
+use SeanJA\Sql\ComparisonType;
 use SeanJA\Sql\ComparisonValidator;
+use SeanJA\Sql\SortDirection;
 
 class ComparisonValidatorTest extends TestCase
 {
@@ -26,6 +29,16 @@ class ComparisonValidatorTest extends TestCase
         $this->assertSame('<=', $this->validator->comparison('<='));
     }
 
+    public function testEveryComparisonEnumIsAccepted(): void
+    {
+        foreach (Comparison::cases() as $comparison) {
+            $this->assertSame(
+                $comparison->value,
+                $this->validator->comparison($comparison->value)
+            );
+        }
+    }
+
     public function testInvalidComparisonIsRejected(): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -38,6 +51,13 @@ class ComparisonValidatorTest extends TestCase
         $this->assertSame('OR', $this->validator->type(' OR '));
     }
 
+    public function testEveryComparisonTypeEnumIsAccepted(): void
+    {
+        foreach (ComparisonType::cases() as $type) {
+            $this->assertSame($type->value, $this->validator->type($type->value));
+        }
+    }
+
     public function testInvalidTypeIsRejected(): void
     {
         $this->expectException(InvalidArgumentException::class);
@@ -48,6 +68,16 @@ class ComparisonValidatorTest extends TestCase
     {
         $this->assertSame('ASC', $this->validator->direction('asc'));
         $this->assertSame('DESC', $this->validator->direction(' desc '));
+    }
+
+    public function testEverySortDirectionEnumIsAccepted(): void
+    {
+        foreach (SortDirection::cases() as $direction) {
+            $this->assertSame(
+                $direction->value,
+                $this->validator->direction($direction->value)
+            );
+        }
     }
 
     public function testInvalidDirectionIsRejected(): void

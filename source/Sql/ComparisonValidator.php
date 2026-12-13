@@ -12,23 +12,6 @@ use InvalidArgumentException;
 class ComparisonValidator
 {
     /**
-     * @var array
-     */
-    private const OPERATORS = array(
-        '<',
-        '<=',
-        '>',
-        '>=',
-        '=',
-        '!=',
-        '<>',
-        'IS',
-        'IS NOT',
-        'LIKE',
-        'NOT LIKE',
-    );
-
-    /**
      * Validate and normalize a SQL comparison operator.
      *
      * @param string $comparison
@@ -37,13 +20,13 @@ class ComparisonValidator
      */
     public function comparison(string $comparison): string
     {
-        $comparison = strtoupper(trim($comparison));
-        if (!in_array($comparison, self::OPERATORS, true)) {
+        $value = strtoupper(trim($comparison));
+        if (Comparison::tryFrom($value) === null) {
             throw new InvalidArgumentException(
-                'Unsupported comparison operator: ' . $comparison
+                'Unsupported comparison operator: ' . $value
             );
         }
-        return $comparison;
+        return $value;
     }
 
     /**
@@ -55,13 +38,13 @@ class ComparisonValidator
      */
     public function type(string $type): string
     {
-        $type = strtoupper(trim($type));
-        if ($type !== 'AND' && $type !== 'OR') {
+        $value = strtoupper(trim($type));
+        if (ComparisonType::tryFrom($value) === null) {
             throw new InvalidArgumentException(
-                'Comparison type must be AND or OR: ' . $type
+                'Comparison type must be AND or OR: ' . $value
             );
         }
-        return $type;
+        return $value;
     }
 
     /**
@@ -73,12 +56,12 @@ class ComparisonValidator
      */
     public function direction(string $order): string
     {
-        $order = strtoupper(trim($order));
-        if ($order !== 'ASC' && $order !== 'DESC') {
+        $value = strtoupper(trim($order));
+        if (SortDirection::tryFrom($value) === null) {
             throw new InvalidArgumentException(
-                'Order must be ASC or DESC: ' . $order
+                'Order must be ASC or DESC: ' . $value
             );
         }
-        return $order;
+        return $value;
     }
 }
