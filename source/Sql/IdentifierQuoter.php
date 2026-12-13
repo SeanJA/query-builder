@@ -70,9 +70,6 @@ class IdentifierQuoter
         }
         $parts = explode('.', $identifier);
         foreach ($parts as $key => $part) {
-            if ($part === '*') {
-                continue;
-            }
             $parts[$key] = $this->dbInterface->fieldQuote($part);
         }
         return implode('.', $parts);
