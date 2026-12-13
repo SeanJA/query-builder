@@ -4,7 +4,7 @@
 Requirements
 ==
 
-* PHP 7.4 + (the library)
+* PHP 8.2 + (the library)
 * PHP 8.2 + and Composer 2 to run the test suite
 
 Testing

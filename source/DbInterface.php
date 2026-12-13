@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace SeanJA;
 
 interface DbInterface
@@ -11,7 +13,7 @@ interface DbInterface
      *
      * @return string
      */
-    public function escape($value);
+    public function escape(mixed $value): string;
 
     /**
      * Quote a string
@@ -20,7 +22,7 @@ interface DbInterface
      *
      * @return string
      */
-    public function quote($value);
+    public function quote(mixed $value): string;
 
     /**
      * Quote a field
@@ -29,5 +31,5 @@ interface DbInterface
      *
      * @return string
      */
-    public function fieldQuote($field);
+    public function fieldQuote(mixed $field): string;
 }

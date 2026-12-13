@@ -30,7 +30,7 @@ class Db implements DbInterface
      *
      * @return string
      */
-    function escape($value)
+    public function escape(mixed $value): string
     {
         return $value;
     }
@@ -42,7 +42,7 @@ class Db implements DbInterface
      *
      * @return string
      */
-    public function quote($value)
+    public function quote(mixed $value): string
     {
         return static::QUOTE . $value . static::QUOTE;
     }
@@ -54,7 +54,7 @@ class Db implements DbInterface
      *
      * @return string
      */
-    public function fieldQuote($field)
+    public function fieldQuote(mixed $field): string
     {
         return static::FIELD_QUOTE . $field . static::FIELD_QUOTE;
     }
