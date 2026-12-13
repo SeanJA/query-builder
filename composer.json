@@ -3,7 +3,7 @@
     "description": "Query building classes",
     "type": "library",
     "require": {
-        "php": ">=7.4"
+        "php": ">=8.2"
     },
     "require-dev": {
         "phpunit/phpunit": "^11.5",
