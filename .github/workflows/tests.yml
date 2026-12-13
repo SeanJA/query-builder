@@ -9,13 +9,13 @@ permissions:
   contents: read
 
 jobs:
-  phpunit:
+  build:
     name: PHP ${{ matrix.php }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        php: [ "8.2", "8.3", "8.4" ]
+        php: [ "8.2", "8.3", "8.4", "8.5" ]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,10 +29,34 @@ jobs:
           tools: composer:v2
 
       - name: Validate composer.json
-        run: composer validate --no-check-publish
+        run: composer validate --strict --no-check-publish
 
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
-      - name: Run tests
-        run: composer test
+      - name: Run build (tests, code style, mess detector, static analysis)
+        run: composer build
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: dom, mbstring, xml, xmlwriter
+          coverage: pcov
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Generate coverage
+        run: composer coverage
+
+      - name: Verify coverage report was written
+        run: test -s clover.xml

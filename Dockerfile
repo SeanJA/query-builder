@@ -8,6 +8,9 @@ RUN apt-get update \
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
+# Run the test suite as an unprivileged user.
+RUN useradd --create-home --shell /bin/bash appuser
+
 WORKDIR /app
 
 # Install dependencies first so this layer is cached between code changes.
@@ -15,5 +18,9 @@ COPY composer.json composer.lock ./
 RUN composer install --no-interaction --prefer-dist --no-progress
 
 COPY . .
+
+RUN chown -R appuser:appuser /app
+
+USER appuser
 
 CMD ["vendor/bin/phpunit", "--configuration", "phpunit.xml"]

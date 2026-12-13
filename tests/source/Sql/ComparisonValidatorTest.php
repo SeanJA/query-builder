@@ -85,4 +85,34 @@ class ComparisonValidatorTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->validator->direction('ASC; DROP TABLE users');
     }
+
+    public function testIsWithNullIsAllowed(): void
+    {
+        $this->validator->assertValue('IS', true);
+        $this->validator->assertValue('IS NOT', true);
+
+        $this->expectNotToPerformAssertions();
+    }
+
+    public function testIsWithoutNullIsRejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->validator->assertValue('IS', false);
+    }
+
+    public function testLikeWithNullIsRejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->validator->assertValue('LIKE', true);
+    }
+
+    public function testLikeWithValueIsAllowed(): void
+    {
+        $this->validator->assertValue('LIKE', false);
+        $this->validator->assertValue('NOT LIKE', false);
+        $this->validator->assertValue('=', true);
+        $this->validator->assertValue('<=', false);
+
+        $this->expectNotToPerformAssertions();
+    }
 }

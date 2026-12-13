@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<ruleset name="query-builder">
+    <description>
+        PSR-12 code style for the library. Line length is not enforced because
+        the PHPDoc array-shape types used for static analysis are necessarily
+        long single lines.
+    </description>
+
+    <file>source</file>
+    <arg name="extensions" value="php"/>
+
+    <rule ref="PSR12">
+        <exclude name="Generic.Files.LineLength"/>
+    </rule>
+</ruleset>

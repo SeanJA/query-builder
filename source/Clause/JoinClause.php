@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SeanJA\Clause;
 
+use InvalidArgumentException;
 use SeanJA\Sql\IdentifierQuoter;
 
 /**
@@ -12,7 +13,7 @@ use SeanJA\Sql\IdentifierQuoter;
 class JoinClause
 {
     /**
-     * @var array
+     * @var list<array{table: string, conditions: string, type: string}>
      */
     private array $joins = [];
 
@@ -31,9 +32,17 @@ class JoinClause
      * @param string $table
      * @param string $conditions
      * @return void
+     * @throws InvalidArgumentException when the table or conditions are empty
      */
     public function add(string $type, string $table, string $conditions): void
     {
+        if (trim($table) === '') {
+            throw new InvalidArgumentException('JOIN table must not be empty');
+        }
+        if (trim($conditions) === '') {
+            throw new InvalidArgumentException('JOIN conditions must not be empty');
+        }
+        $this->quoter->quote($table);
         $this->joins[] = array(
             'table' => $table,
             'conditions' => $conditions,
@@ -42,7 +51,7 @@ class JoinClause
     }
 
     /**
-     * @return array
+     * @return list<array{table: string, conditions: string, type: string}>
      */
     public function all(): array
     {

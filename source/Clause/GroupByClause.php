@@ -12,7 +12,7 @@ use SeanJA\Sql\IdentifierQuoter;
 class GroupByClause
 {
     /**
-     * @var array
+     * @var list<array{filter: string}>
      */
     private array $groupBys = [];
 
@@ -46,7 +46,7 @@ class GroupByClause
     }
 
     /**
-     * @return array
+     * @return list<array{filter: string}>
      */
     public function all(): array
     {

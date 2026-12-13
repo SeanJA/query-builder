@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\SeanJA\Clause;
 
+use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use SeanJA\Clause\LimitOffsetClause;
 
@@ -36,19 +37,66 @@ class LimitOffsetClauseTest extends TestCase
         $this->assertSame(5, $this->clause->getLimit());
     }
 
+    public function testIntegralFloatIsAccepted(): void
+    {
+        $this->clause->setLimit(10.0);
+
+        $this->assertSame(10, $this->clause->getLimit());
+    }
+
     public function testNonIntegerLimitIsRejected(): void
     {
         $this->clause->setLimit(10);
-        $this->clause->setLimit('2.4');
 
-        $this->assertNull($this->clause->getLimit());
+        $this->expectException(InvalidArgumentException::class);
+        $this->clause->setLimit('2.4');
     }
 
-    public function testOffsetRequiresLimit(): void
+    public function testFractionalFloatIsRejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->clause->setLimit(2.5);
+    }
+
+    public function testNegativeLimitIsRejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->clause->setLimit(-1);
+    }
+
+    public function testNegativeOffsetIsRejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->clause->setOffset(-1);
+    }
+
+    public function testNonNumericOffsetIsRejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->clause->setOffset('abc');
+    }
+
+    public function testZeroIsAllowed(): void
+    {
+        $this->clause->setLimit(0);
+
+        $this->assertSame(0, $this->clause->getLimit());
+        $this->assertSame(' LIMIT 0', $this->clause->toSql());
+    }
+
+    public function testOffsetRequiresLimitByDefault(): void
     {
         $this->clause->setOffset(5);
 
         $this->assertSame('', $this->clause->toSql());
+    }
+
+    public function testOffsetWithoutLimitCanBeAllowed(): void
+    {
+        $this->clause->allowOffsetWithoutLimit();
+        $this->clause->setOffset(5);
+
+        $this->assertSame(' OFFSET 5', $this->clause->toSql());
     }
 
     public function testNullClearsLimit(): void

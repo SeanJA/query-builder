@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\SeanJA\Sql;
 
+use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use SeanJA\Sql\IdentifierQuoter;
 use Tests\SeanJA\Db;
@@ -40,11 +41,11 @@ class IdentifierQuoterTest extends TestCase
         $this->assertSame('*', $this->quoter->quote('*'));
     }
 
-    public function testWildcardSegmentIsNotQuoted(): void
+    public function testWildcardSegmentIsQuotedAroundTheTable(): void
     {
         $this->quoter->setEnabled(true);
 
-        $this->assertSame('table.*', $this->quoter->quote('table.*'));
+        $this->assertSame('`table`.*', $this->quoter->quote('table.*'));
     }
 
     public function testLiteralsAreNotQuoted(): void
@@ -56,12 +57,36 @@ class IdentifierQuoterTest extends TestCase
         $this->assertSame('FALSE', $this->quoter->quote('FALSE'));
     }
 
-    public function testExpressionsAreNotQuoted(): void
+    public function testExpressionsAreRejected(): void
     {
         $this->quoter->setEnabled(true);
 
-        $this->assertSame('COUNT(*)', $this->quoter->quote('COUNT(*)'));
-        $this->assertSame('1 = 1', $this->quoter->quote('1 = 1'));
+        $this->expectException(InvalidArgumentException::class);
+        $this->quoter->quote('COUNT(*)');
+    }
+
+    public function testInjectionAttemptIsRejected(): void
+    {
+        $this->quoter->setEnabled(true);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->quoter->quote('id) , (SELECT password FROM users) AS leak -- ');
+    }
+
+    public function testEmptyIdentifierIsRejected(): void
+    {
+        $this->quoter->setEnabled(true);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->quoter->quote('');
+    }
+
+    public function testHyphenatedIdentifierIsRejected(): void
+    {
+        $this->quoter->setEnabled(true);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->quoter->quote('my-table');
     }
 
     public function testNonStringIsReturnedUnchanged(): void

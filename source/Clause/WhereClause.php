@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace SeanJA\Clause;
 
+use LogicException;
 use SeanJA\Sql\ComparisonValidator;
+use SeanJA\Sql\ConditionNormalizer;
 use SeanJA\Sql\IdentifierQuoter;
 use SeanJA\Sql\ValueFormatter;
 
@@ -14,14 +16,27 @@ use SeanJA\Sql\ValueFormatter;
 class WhereClause
 {
     /**
-     * @var array
+     * @var list<array{column: string, value: string, comparison: string, type: ?string, escape: bool}|array{bracket: 'OPEN', type: string}|array{bracket: 'CLOSE'}>
      */
     private array $wheres = [];
+
+    /**
+     * Number of conditions recorded inside each currently open group, innermost
+     * last. Used to reject empty groups and unbalanced brackets.
+     *
+     * @var int[]
+     */
+    private array $openGroups = [];
 
     /**
      * @var ComparisonValidator
      */
     private ComparisonValidator $validator;
+
+    /**
+     * @var ConditionNormalizer
+     */
+    private ConditionNormalizer $normalizer;
 
     /**
      * @var ValueFormatter
@@ -35,10 +50,12 @@ class WhereClause
 
     public function __construct(
         ComparisonValidator $validator,
+        ConditionNormalizer $normalizer,
         ValueFormatter $formatter,
         IdentifierQuoter $quoter
     ) {
         $this->validator = $validator;
+        $this->normalizer = $normalizer;
         $this->formatter = $formatter;
         $this->quoter = $quoter;
     }
@@ -54,7 +71,7 @@ class WhereClause
      */
     public function reset(mixed $column, mixed $value, string $comparison, bool $escape): void
     {
-        $this->wheres = [];
+        $this->clear();
         $this->append($column, $value, $comparison, null, $escape);
     }
 
@@ -75,31 +92,15 @@ class WhereClause
         ?string $type,
         bool $escape
     ): void {
-        $comparison = $this->validator->comparison($comparison);
-        if ($type !== null) {
-            $type = $this->validator->type($type);
-        }
-        $isNull = ($value === null);
-        if ($isNull) {
-            if ($comparison === '=') {
-                $comparison = 'IS';
-            } elseif ($comparison === '!=' || $comparison === '<>') {
-                $comparison = 'IS NOT';
-            }
-        }
-        $column = $this->formatter->filter($column);
-        $isLiteral = $isNull || is_bool($value);
-        $value = $this->formatter->filter($value);
-        if ($isLiteral) {
-            $escape = false;
-        }
+        $condition = $this->normalizer->normalize($column, $value, $comparison, $escape);
         $this->wheres[] = array(
-            'column' => $column,
-            'value' => $value,
-            'comparison' => $comparison,
-            'type' => $type,
-            'escape' => $escape,
+            'column' => $condition['column'],
+            'value' => $condition['value'],
+            'comparison' => $condition['comparison'],
+            'type' => $type === null ? null : $this->validator->type($type),
+            'escape' => $condition['escape'],
         );
+        $this->countCondition();
     }
 
     /**
@@ -114,18 +115,31 @@ class WhereClause
             'bracket' => 'OPEN',
             'type' => $this->validator->type($type),
         );
+        $this->openGroups[] = 0;
     }
 
     /**
      * Close a condition group.
      *
      * @return void
+     * @throws LogicException when no group is open or the group is empty
      */
     public function end(): void
     {
+        if ($this->openGroups === []) {
+            throw new LogicException(
+                'Cannot close a condition group: no group has been opened'
+            );
+        }
+        $conditions = array_pop($this->openGroups);
+        if ($conditions === 0) {
+            throw new LogicException('A condition group cannot be empty');
+        }
         $this->wheres[] = array(
             'bracket' => 'CLOSE',
         );
+        // A closed group is itself content of the group that encloses it.
+        $this->countCondition();
     }
 
     /**
@@ -134,10 +148,11 @@ class WhereClause
     public function clear(): void
     {
         $this->wheres = [];
+        $this->openGroups = [];
     }
 
     /**
-     * @return array
+     * @return list<array{column: string, value: string, comparison: string, type: ?string, escape: bool}|array{bracket: 'OPEN', type: string}|array{bracket: 'CLOSE'}>
      */
     public function all(): array
     {
@@ -148,9 +163,16 @@ class WhereClause
      * Render the WHERE fragment (including leading space) or an empty string.
      *
      * @return string
+     * @throws LogicException when a group is still open
      */
     public function toSql(): string
     {
+        if ($this->openGroups !== []) {
+            throw new LogicException(
+                'Cannot render the query: ' . count($this->openGroups)
+                . ' condition group(s) were never closed'
+            );
+        }
         $sql = '';
         $needsConnector = false;
         foreach ($this->wheres as $where) {
@@ -166,7 +188,21 @@ class WhereClause
     }
 
     /**
-     * @param array $bracket
+     * Track that a condition was added to the innermost open group.
+     *
+     * @return void
+     */
+    private function countCondition(): void
+    {
+        if ($this->openGroups === []) {
+            return;
+        }
+        $index = count($this->openGroups) - 1;
+        $this->openGroups[$index]++;
+    }
+
+    /**
+     * @param array{bracket: 'OPEN', type: string}|array{bracket: 'CLOSE'} $bracket
      * @param boolean $needsConnector
      * @return string
      */
@@ -180,13 +216,13 @@ class WhereClause
     }
 
     /**
-     * @param array $condition
+     * @param array{column: string, value: string, comparison: string, type: ?string, escape: bool} $condition
      * @param boolean $needsConnector
      * @return string
      */
     private function buildCondition(array $condition, bool $needsConnector): string
     {
-        $connector = $needsConnector ? ' ' . $condition['type'] . ' ' : '';
+        $connector = $needsConnector ? ' ' . (string) $condition['type'] . ' ' : '';
         return $connector
             . $this->quoter->quote($condition['column']) . ' '
             . $condition['comparison'] . ' '

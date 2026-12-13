@@ -64,4 +64,39 @@ class ComparisonValidator
         }
         return $value;
     }
+
+    /**
+     * Reject operator/value combinations that cannot produce valid SQL.
+     *
+     * `IS` / `IS NOT` only accept a null value; `LIKE` / `NOT LIKE` require a
+     * non-null value (a pattern). Every other operator accepts either.
+     *
+     * @param string $comparison A normalized comparison operator
+     * @param boolean $isNull Whether the value being compared is null
+     * @return void
+     * @throws InvalidArgumentException
+     */
+    public function assertValue(string $comparison, bool $isNull): void
+    {
+        $isNullOperator = in_array(
+            $comparison,
+            array(Comparison::Is->value, Comparison::IsNot->value),
+            true
+        );
+        if ($isNullOperator && !$isNull) {
+            throw new InvalidArgumentException(
+                $comparison . ' can only be used to compare against null'
+            );
+        }
+        $isPatternOperator = in_array(
+            $comparison,
+            array(Comparison::Like->value, Comparison::NotLike->value),
+            true
+        );
+        if ($isPatternOperator && $isNull) {
+            throw new InvalidArgumentException(
+                $comparison . ' requires a non-null pattern'
+            );
+        }
+    }
 }

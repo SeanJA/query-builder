@@ -3,4 +3,5 @@
 .idea
 vendor
 .phpunit.cache
+.phpstan.cache
 clover.xml
