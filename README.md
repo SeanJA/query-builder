@@ -1,5 +1,4 @@
 [![Tests](https://github.com/SeanJA/query-builder/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/SeanJA/query-builder/actions/workflows/tests.yml)
-[![Code coverage](https://codecov.io/gh/SeanJA/query-builder/branch/master/graph/badge.svg)](https://codecov.io/gh/SeanJA/query-builder)
 
 Requirements
 ==
