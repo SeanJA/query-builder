@@ -1,0 +1,7 @@
+services:
+  tests:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: query-builder-tests
+    command: ["vendor/bin/phpunit", "--configuration", "phpunit.xml"]

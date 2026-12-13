@@ -1,24 +1,19 @@
-<?xml  version="1.0" encoding="utf-8" ?>
-<phpunit
-  colors="true"
-  syntaxCheck="true"
-  convertErrorsToExceptions="true"
-  convertNoticesToExceptions="true"
-  convertWarningsToExceptions="true"
-  stopOnFailure="false"
-  >
-    <testsuite name="unittests">
-            <directory suffix="Test.php">tests</directory>
-    </testsuite>
-    <filter>
-        <whitelist processUncoveredFilesFromWhitelist="true">
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="tests/bootstrap.php"
+         colors="true"
+         cacheDirectory=".phpunit.cache"
+         failOnWarning="true"
+         failOnRisky="true">
+    <testsuites>
+        <testsuite name="unittests">
+            <directory>tests</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
             <directory suffix=".php">./source</directory>
-            <file>/path/to/file</file>
-            <!--<exclude>-->
-                <!--<directory suffix=".php">./source</directory>-->
-                <!--<file>/path/to/file</file>-->
-            <!--</exclude>-->
-        </whitelist>
-    </filter>
-
+        </include>
+    </source>
 </phpunit>

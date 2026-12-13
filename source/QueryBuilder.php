@@ -122,6 +122,11 @@ class QueryBuilder
      */
     protected $offset;
     /**
+     * Whether simple identifiers should be quoted using the database adapter
+     * @var boolean
+     */
+    protected $quoteIdentifiers = false;
+    /**
      * The database object
      * @var DbInterface
      */
@@ -144,6 +149,22 @@ class QueryBuilder
     public function __get($var)
     {
         return $this->$var;
+    }
+
+    /**
+     * Enable or disable quoting of simple identifiers (tables, columns,
+     * aliases, GROUP BY/ORDER BY fields) via the database adapter.
+     *
+     * Expressions (anything containing spaces, operators or parentheses, such
+     * as "COUNT(*)" or "1 = 1") are always passed through untouched.
+     *
+     * @param boolean $enabled
+     * @return QueryBuilder
+     */
+    public function setIdentifierQuoting($enabled = true)
+    {
+        $this->quoteIdentifiers = (bool)$enabled;
+        return $this;
     }
 
     /**
@@ -404,6 +425,12 @@ class QueryBuilder
      */
     public function orderBy($column, $order = 'ASC')
     {
+        $order = strtoupper(trim((string)$order));
+        if ($order !== 'ASC' && $order !== 'DESC') {
+            throw new \InvalidArgumentException(
+                'Order must be ASC or DESC: ' . $order
+            );
+        }
         $this->orderBys[] = array(
             'column' => $column,
             'order' => $order,
@@ -490,6 +517,8 @@ class QueryBuilder
      */
     private function pushHaving($column, $having, $comparison = '=', $comparison_type = 'AND', $escape = true)
     {
+        $comparison = $this->normalizeComparison($comparison);
+        $comparison_type = $this->normalizeComparisonType($comparison_type);
         array_push($this->havings, array(
             'column' => $column,
             'having' => $having,
@@ -532,6 +561,84 @@ class QueryBuilder
     }
 
     /**
+     * Validate and normalize a SQL comparison operator.
+     * @param string $comparison
+     * @return string
+     * @throws \InvalidArgumentException
+     */
+    private function normalizeComparison($comparison)
+    {
+        $comparison = strtoupper(trim((string)$comparison));
+        $allowed = array(
+            self::LESS_THAN,
+            self::LESS_THAN_OR_EQUALS,
+            self::GREATER_THAN,
+            self::GREATER_THAN_OR_EQUALS,
+            self::EQUAL,
+            self::NOT_EQUAL,
+            '<>',
+            self::IS,
+            self::IS_NOT,
+            self::LIKE,
+            self::NOT_LIKE,
+        );
+        if (!in_array($comparison, $allowed, true)) {
+            throw new \InvalidArgumentException(
+                'Unsupported comparison operator: ' . $comparison
+            );
+        }
+        return $comparison;
+    }
+
+    /**
+     * Validate and normalize an AND/OR comparison type.
+     * @param string $comparisonType
+     * @return string
+     * @throws \InvalidArgumentException
+     */
+    private function normalizeComparisonType($comparisonType)
+    {
+        $comparisonType = strtoupper(trim((string)$comparisonType));
+        if ($comparisonType !== 'AND' && $comparisonType !== 'OR') {
+            throw new \InvalidArgumentException(
+                'Comparison type must be AND or OR: ' . $comparisonType
+            );
+        }
+        return $comparisonType;
+    }
+
+    /**
+     * Quote a simple identifier (optionally "table.column") using the
+     * database adapter's field quoting. Expressions, wildcards and already
+     * quoted identifiers are returned untouched.
+     * @param mixed $identifier
+     * @return mixed
+     */
+    private function quoteIdentifier($identifier)
+    {
+        if (!$this->quoteIdentifiers || !is_string($identifier)) {
+            return $identifier;
+        }
+        if ($identifier === '*') {
+            return $identifier;
+        }
+        if (in_array($identifier, array('NULL', 'TRUE', 'FALSE'), true)) {
+            return $identifier;
+        }
+        if (preg_match('/[^A-Za-z0-9_.$]/', $identifier)) {
+            return $identifier;
+        }
+        $parts = explode('.', $identifier);
+        foreach ($parts as $key => $part) {
+            if ($part === '*') {
+                continue;
+            }
+            $parts[$key] = $this->dbInterface->fieldQuote($part);
+        }
+        return implode('.', $parts);
+    }
+
+    /**
      * Push another value onto the where stack
      * @param mixed $column The column being compared
      * @param mixed $value The value being compared to
@@ -541,8 +648,18 @@ class QueryBuilder
      */
     private function pushWhere($column, $value, $comparison, $comparison_type, $escape)
     {
-        $comparison = strtoupper($comparison);
-        $comparison_type = strtoupper($comparison_type);
+        $comparison = $this->normalizeComparison($comparison);
+        if ($comparison_type !== null) {
+            $comparison_type = $this->normalizeComparisonType($comparison_type);
+        }
+        $is_null = ($value === null);
+        if ($is_null) {
+            if ($comparison === self::EQUAL) {
+                $comparison = self::IS;
+            } elseif ($comparison === self::NOT_EQUAL || $comparison === '<>') {
+                $comparison = self::IS_NOT;
+            }
+        }
         $column = $this->filterColumn($column);
         $old_value = $value;
         $value = $this->filterColumn($value);
@@ -627,7 +744,7 @@ class QueryBuilder
      */
     public function deleteFrom($delete_from)
     {
-        $this->deleteFroms[] = $this->dbInterface->escape($delete_from);
+        $this->deleteFroms[] = $delete_from;
         return $this;
     }
 
@@ -639,7 +756,7 @@ class QueryBuilder
     {
         $columns = $this->buildAliasArray($this->columns, 'column');
         $string = implode(', ', $columns);
-        if (!$string) {
+        if ($string === '') {
             $string = '*';
         }
         return $string;
@@ -677,9 +794,9 @@ class QueryBuilder
     {
         $return = array();
         foreach ($array as $a) {
-            $temp = $a[$default];
+            $temp = $this->quoteIdentifier($a[$default]);
             if ($a['alias']) {
-                $temp .= ' AS ' . $a['alias'];
+                $temp .= ' AS ' . $this->quoteIdentifier($a['alias']);
             }
             $return[] = $temp;
         }
@@ -711,7 +828,7 @@ class QueryBuilder
                 if (!$first && !$afterOpen) {
                     $string .= ' ' . $w['type'] . ' ';
                 }
-                $string .= $w['column'] . ' ' . $w['comparison'] . ' ';
+                $string .= $this->quoteIdentifier($w['column']) . ' ' . $w['comparison'] . ' ';
                 if ($w['escape']) {
                     $string .= $this->dbInterface->quote($this->dbInterface->escape($w['value']));
                 } else {
@@ -735,7 +852,7 @@ class QueryBuilder
     {
         $string = '';
         foreach ($this->joins as $j) {
-            $string .= ' ' . $j['type'] . ' ' . $j['table'] . ' ON (' . $j['conditions'] . ')';
+            $string .= ' ' . $j['type'] . ' ' . $this->quoteIdentifier($j['table']) . ' ON (' . $j['conditions'] . ')';
         }
         return $string;
     }
@@ -749,13 +866,15 @@ class QueryBuilder
         $string = '';
         if (!empty($this->havings)) {
             $tmp = $this->havings[0];
-            $string .= ' HAVING ' . $tmp['column'] . ' ' . $tmp['comparison'] . ' ' .
-                $this->dbInterface->quote($this->dbInterface->escape($tmp['having']));
+            $string .= ' HAVING ' . $this->quoteIdentifier($tmp['column']) . ' '
+                . $tmp['comparison'] . ' '
+                . $this->dbInterface->quote($this->dbInterface->escape($tmp['having']));
             $count = count($this->havings);
             for ($i = 1; $i < $count; $i++) {
-                $h = $this->havings[$i];
-                $string .= ' ' . $h['comparison_type'] . ' ' . $h['column'] . ' ' . $h['comparison'] . ' ' .
-                    $this->dbInterface->quote($this->dbInterface->escape($h['having']));
+                $having = $this->havings[$i];
+                $string .= ' ' . $having['comparison_type'] . ' '
+                    . $this->quoteIdentifier($having['column']) . ' ' . $having['comparison'] . ' '
+                    . $this->dbInterface->quote($this->dbInterface->escape($having['having']));
             }
         }
         return $string;
@@ -772,7 +891,7 @@ class QueryBuilder
             $string .= ' GROUP BY ';
             $tmp = array();
             foreach ($this->groupBys as $g) {
-                $tmp[] = $g['filter'];
+                $tmp[] = $this->quoteIdentifier($g['filter']);
             }
             $string .= implode(', ', $tmp);
         }
@@ -790,7 +909,7 @@ class QueryBuilder
             $string .= ' ORDER BY ';
             $tmp = array();
             foreach ($this->orderBys as $o) {
-                $tmp[] = $o['column'] . ' ' . $o['order'];
+                $tmp[] = $this->quoteIdentifier($o['column']) . ' ' . $o['order'];
             }
             $string .= implode(', ', $tmp);
         }
@@ -831,7 +950,11 @@ class QueryBuilder
     {
         $string = '';
         if ($this->deleteFroms) {
-            $string .= implode(',', $this->deleteFroms) . ' ';
+            $tables = array();
+            foreach ($this->deleteFroms as $deleteFrom) {
+                $tables[] = $this->quoteIdentifier($deleteFrom);
+            }
+            $string .= implode(',', $tables) . ' ';
         }
         return $string;
     }
