@@ -295,7 +295,7 @@ class QueryTest extends TestCase
                 ->column('column', 'pink')
                 ->table('table', 'Table')
                 ->where(true, 1);
-        $expected = "SELECT column AS col, column AS pink FROM table AS Table WHERE TRUE = 1";
+        $expected = "SELECT column AS col, column AS pink FROM table AS Table WHERE TRUE = '1'";
         $this->assertEquals($expected, $this->q->buildSelect());
     }
     public function testSelectStar()
@@ -333,7 +333,7 @@ class QueryTest extends TestCase
                 ->orWhere('col_2', 2)
                 ->endAnd()
                 ->orWhere('col_3', 3, '!=');
-        $expected = "SELECT * FROM table WHERE ( col_1 = 1 OR col_2 = 2 ) OR col_3 != 3";
+        $expected = "SELECT * FROM table WHERE ( col_1 = '1' OR col_2 = '2' ) OR col_3 != '3'";
         $this->assertEquals($expected, $this->q->buildSelect());
     }
 
@@ -347,7 +347,7 @@ class QueryTest extends TestCase
                 ->endAnd()
                 ->endAnd()
                 ->orWhere('col_3', 3, '!=');
-        $expected = "SELECT * FROM table WHERE ( ( col_1 = 1 OR col_2 = 2 ) ) OR col_3 != 3";
+        $expected = "SELECT * FROM table WHERE ( ( col_1 = '1' OR col_2 = '2' ) ) OR col_3 != '3'";
         $this->assertEquals($expected, $this->q->buildSelect());
     }
 
@@ -700,7 +700,7 @@ class QueryTest extends TestCase
                 ->having('count_col', 1)
                 ->orderBy('order_col', 'DESC');
 
-        $sql_expected = "SELECT * FROM table GROUP BY group_col HAVING count_col = 1 ORDER BY order_col DESC";
+        $sql_expected = "SELECT * FROM table GROUP BY group_col HAVING count_col = '1' ORDER BY order_col DESC";
         $this->assertEquals($sql_expected, $this->q->buildSelect());
     }
 
@@ -710,7 +710,7 @@ class QueryTest extends TestCase
                 ->having('a', 1)
                 ->andHaving('b', 2);
 
-        $sql_expected = "SELECT * FROM table HAVING a = 1 AND b = 2";
+        $sql_expected = "SELECT * FROM table HAVING a = '1' AND b = '2'";
         $this->assertEquals($sql_expected, $this->q->buildSelect());
         $this->assertEquals($sql_expected, $this->q->buildSelect());
         $this->assertEquals($sql_expected, $this->q->buildSelect());
@@ -724,7 +724,7 @@ class QueryTest extends TestCase
                 ->andWhere('b', 2)
                 ->endOr();
 
-        $sql_expected = "SELECT * FROM table WHERE a = 1 OR ( b = 2 )";
+        $sql_expected = "SELECT * FROM table WHERE a = '1' OR ( b = '2' )";
         $this->assertEquals($sql_expected, $this->q->buildSelect());
     }
 
@@ -736,7 +736,7 @@ class QueryTest extends TestCase
                 ->orWhere('b', 2)
                 ->endAnd();
 
-        $sql_expected = "SELECT * FROM table WHERE a = 1 AND ( b = 2 )";
+        $sql_expected = "SELECT * FROM table WHERE a = '1' AND ( b = '2' )";
         $this->assertEquals($sql_expected, $this->q->buildSelect());
     }
 
@@ -786,8 +786,8 @@ class QueryTest extends TestCase
                 ->having('t.count', 2)
                 ->orderBy('t.col');
 
-        $sql_expected = "SELECT `t`.`col` AS `c` FROM `table` AS `t` WHERE `t`.`id` = 1 " .
-            "GROUP BY `t`.`col` HAVING `t`.`count` = 2 ORDER BY `t`.`col` ASC";
+        $sql_expected = "SELECT `t`.`col` AS `c` FROM `table` AS `t` WHERE `t`.`id` = '1' " .
+            "GROUP BY `t`.`col` HAVING `t`.`count` = '2' ORDER BY `t`.`col` ASC";
         $this->assertEquals($sql_expected, $this->q->buildSelect());
     }
 

@@ -524,10 +524,10 @@ class QueryBuilder
     ): void {
         $comparison = $this->normalizeComparison($comparison);
         $comparison_type = $this->normalizeComparisonType($comparison_type);
-        $is_string = is_string($having);
+        $is_literal = is_bool($having) || $having === null;
         $column = $this->filterColumn($column);
         $having = $this->filterColumn($having);
-        if (!$is_string) {
+        if ($is_literal) {
             $escape = false;
         }
         $this->havings[] = array(
@@ -687,9 +687,9 @@ class QueryBuilder
             }
         }
         $column = $this->filterColumn($column);
-        $is_string = is_string($value);
+        $is_literal = $is_null || is_bool($value);
         $value = $this->filterColumn($value);
-        if (!$is_string) {
+        if ($is_literal) {
             $escape = false;
         }
         $this->wheres[] = array(
