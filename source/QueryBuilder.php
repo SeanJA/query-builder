@@ -4,7 +4,15 @@ declare(strict_types=1);
 
 namespace SeanJA;
 
-use InvalidArgumentException;
+use SeanJA\Clause\GroupByClause;
+use SeanJA\Clause\HavingClause;
+use SeanJA\Clause\JoinClause;
+use SeanJA\Clause\LimitOffsetClause;
+use SeanJA\Clause\OrderByClause;
+use SeanJA\Clause\WhereClause;
+use SeanJA\Sql\ComparisonValidator;
+use SeanJA\Sql\IdentifierQuoter;
+use SeanJA\Sql\ValueFormatter;
 
 /**
  * A query builder class
@@ -20,8 +28,8 @@ use InvalidArgumentException;
  * @property-read array $groupBys The GROUP BY conditions that are part of the query
  * @property-read array $orderBys The ORDER BY conditions that are part of the query
  * @property-read array $deleteFroms The TABLES that will be deleted from in the query
- * @property-read int $limit The LIMIT condition that is part of the query
- * @property-read int $offset The OFFSET condition that is part of the query
+ * @property-read int|null $limit The LIMIT condition that is part of the query
+ * @property-read int|null $offset The OFFSET condition that is part of the query
  */
 class QueryBuilder
 {
@@ -86,55 +94,50 @@ class QueryBuilder
      */
     protected array $columns = [];
     /**
-     * The COLUMNS that are part of the DELETE FROM clause
+     * The COLUMNs that are part of the DELETE FROM clause
      * @var array
      */
     protected array $deleteFroms = [];
     /**
-     * The WHERE conditions that are part of the query
-     * @var array
+     * The value formatter
+     * @var ValueFormatter
      */
-    protected array $wheres = [];
+    private ValueFormatter $valueFormatter;
     /**
-     * The JOIN conditions that are part of the query
-     * @var array
+     * The identifier quoter
+     * @var IdentifierQuoter
      */
-    protected array $joins = [];
+    private IdentifierQuoter $identifierQuoter;
     /**
-     * The HAVING conditions that are being used in this query
-     * @var array
+     * The WHERE clause
+     * @var WhereClause
      */
-    protected array $havings = [];
+    private WhereClause $whereClause;
     /**
-     * The GROUP BY conditions that are part of the query
-     * @var array
+     * The HAVING clause
+     * @var HavingClause
      */
-    protected array $groupBys = [];
+    private HavingClause $havingClause;
     /**
-     * The ORDER BY conditions that are part of the query
-     * @var array
+     * The JOIN clause
+     * @var JoinClause
      */
-    protected array $orderBys = [];
+    private JoinClause $joinClause;
     /**
-     * The LIMIT condition that is part of the query
-     * @var int|null
+     * The GROUP BY clause
+     * @var GroupByClause
      */
-    protected ?int $limit = null;
+    private GroupByClause $groupByClause;
     /**
-     * The OFFSET condition that is part of the query
-     * @var int|null
+     * The ORDER BY clause
+     * @var OrderByClause
      */
-    protected ?int $offset = null;
+    private OrderByClause $orderByClause;
     /**
-     * Whether simple identifiers should be quoted using the database adapter
-     * @var boolean
+     * The LIMIT/OFFSET clause
+     * @var LimitOffsetClause
      */
-    protected bool $quoteIdentifiers = false;
-    /**
-     * The database object
-     * @var DbInterface
-     */
-    private DbInterface $dbInterface;
+    private LimitOffsetClause $limitOffsetClause;
 
     /**
      *
@@ -142,7 +145,23 @@ class QueryBuilder
      */
     public function __construct(DbInterface $dbInterface)
     {
-        $this->dbInterface = $dbInterface;
+        $comparisons = new ComparisonValidator();
+        $this->valueFormatter = new ValueFormatter($dbInterface);
+        $this->identifierQuoter = new IdentifierQuoter($dbInterface);
+        $this->whereClause = new WhereClause(
+            $comparisons,
+            $this->valueFormatter,
+            $this->identifierQuoter
+        );
+        $this->havingClause = new HavingClause(
+            $comparisons,
+            $this->valueFormatter,
+            $this->identifierQuoter
+        );
+        $this->joinClause = new JoinClause($this->identifierQuoter);
+        $this->groupByClause = new GroupByClause($this->identifierQuoter);
+        $this->orderByClause = new OrderByClause($comparisons, $this->identifierQuoter);
+        $this->limitOffsetClause = new LimitOffsetClause();
     }
 
     /**
@@ -152,6 +171,19 @@ class QueryBuilder
      */
     public function __get(string $var)
     {
+        $readers = array(
+            'wheres' => fn(): array => $this->whereClause->all(),
+            'joins' => fn(): array => $this->joinClause->all(),
+            'havings' => fn(): array => $this->havingClause->all(),
+            'groupBys' => fn(): array => $this->groupByClause->all(),
+            'orderBys' => fn(): array => $this->orderByClause->all(),
+            'limit' => fn(): ?int => $this->limitOffsetClause->getLimit(),
+            'offset' => fn(): ?int => $this->limitOffsetClause->getOffset(),
+            'quoteIdentifiers' => fn(): bool => $this->identifierQuoter->isEnabled(),
+        );
+        if (isset($readers[$var])) {
+            return $readers[$var]();
+        }
         return $this->$var;
     }
 
@@ -167,7 +199,7 @@ class QueryBuilder
      */
     public function setIdentifierQuoting(bool $enabled = true): QueryBuilder
     {
-        $this->quoteIdentifiers = $enabled;
+        $this->identifierQuoter->setEnabled($enabled);
         return $this;
     }
 
@@ -194,9 +226,8 @@ class QueryBuilder
      */
     public function column(mixed $column, ?string $alias = null): QueryBuilder
     {
-        $column = $this->filterColumn($column);
         $this->columns[] = array(
-            'column' => $column,
+            'column' => $this->valueFormatter->filter($column),
             'alias' => $alias
         );
         return $this;
@@ -212,8 +243,7 @@ class QueryBuilder
      */
     public function where(mixed $column, mixed $where, string $comparison = '=', bool $escape = true): QueryBuilder
     {
-        $this->clearWheres();
-        $this->pushWhere($column, $where, $comparison, null, $escape);
+        $this->whereClause->reset($column, $where, $comparison, $escape);
         return $this;
     }
 
@@ -227,12 +257,12 @@ class QueryBuilder
      */
     public function andWhere(mixed $column, mixed $value, string $comparison = '=', bool $escape = true): QueryBuilder
     {
-        $this->pushWhere($column, $value, $comparison, 'AND', $escape);
+        $this->whereClause->append($column, $value, $comparison, 'AND', $escape);
         return $this;
     }
 
     /**
-     * Add an 'AND' to the conditions
+     * Add an 'OR' to the conditions
      * @param mixed $column The column being compared
      * @param mixed $value The value being compared to
      * @param string $comparison The comparison being done
@@ -241,7 +271,7 @@ class QueryBuilder
      */
     public function orWhere(mixed $column, mixed $value, string $comparison = '=', bool $escape = true): QueryBuilder
     {
-        $this->pushWhere($column, $value, $comparison, 'OR', $escape);
+        $this->whereClause->append($column, $value, $comparison, 'OR', $escape);
         return $this;
     }
 
@@ -253,7 +283,7 @@ class QueryBuilder
      */
     public function join(string $table, string $conditions): QueryBuilder
     {
-        $this->pushJoin($table, $conditions, 'JOIN');
+        $this->joinClause->add('JOIN', $table, $conditions);
         return $this;
     }
 
@@ -265,7 +295,7 @@ class QueryBuilder
      */
     public function rightJoin(string $table, string $conditions): QueryBuilder
     {
-        $this->pushJoin($table, $conditions, 'RIGHT JOIN');
+        $this->joinClause->add('RIGHT JOIN', $table, $conditions);
         return $this;
     }
 
@@ -277,7 +307,7 @@ class QueryBuilder
      */
     public function leftJoin(string $table, string $conditions): QueryBuilder
     {
-        $this->pushJoin($table, $conditions, 'LEFT JOIN');
+        $this->joinClause->add('LEFT JOIN', $table, $conditions);
         return $this;
     }
 
@@ -289,7 +319,7 @@ class QueryBuilder
      */
     public function straightJoin(string $table, string $conditions): QueryBuilder
     {
-        $this->pushJoin($table, $conditions, 'STRAIGHT JOIN');
+        $this->joinClause->add('STRAIGHT JOIN', $table, $conditions);
         return $this;
     }
 
@@ -301,7 +331,7 @@ class QueryBuilder
      */
     public function innerJoin(string $table, string $conditions): QueryBuilder
     {
-        $this->pushJoin($table, $conditions, 'INNER JOIN');
+        $this->joinClause->add('INNER JOIN', $table, $conditions);
         return $this;
     }
 
@@ -313,7 +343,7 @@ class QueryBuilder
      */
     public function crossJoin(string $table, string $conditions): QueryBuilder
     {
-        $this->pushJoin($table, $conditions, 'CROSS JOIN');
+        $this->joinClause->add('CROSS JOIN', $table, $conditions);
         return $this;
     }
 
@@ -323,10 +353,7 @@ class QueryBuilder
      */
     public function beginOr(): QueryBuilder
     {
-        $this->wheres[] = array(
-            'bracket' => 'OPEN',
-            'type' => 'OR'
-        );
+        $this->whereClause->begin('OR');
         return $this;
     }
 
@@ -336,10 +363,7 @@ class QueryBuilder
      */
     public function beginAnd(): QueryBuilder
     {
-        $this->wheres[] = array(
-            'bracket' => 'OPEN',
-            'type' => 'AND'
-        );
+        $this->whereClause->begin('AND');
         return $this;
     }
 
@@ -349,7 +373,7 @@ class QueryBuilder
      */
     public function endOr(): QueryBuilder
     {
-        $this->closedBracket();
+        $this->whereClause->end();
         return $this;
     }
 
@@ -359,7 +383,7 @@ class QueryBuilder
      */
     public function endAnd(): QueryBuilder
     {
-        $this->closedBracket();
+        $this->whereClause->end();
         return $this;
     }
 
@@ -371,13 +395,12 @@ class QueryBuilder
     {
         return 'SELECT ' . $this->buildColumnString()
             . ' FROM ' . $this->buildTableString()
-            . $this->buildJoinString()
-            . $this->buildWhereString()
-            . $this->buildGroupByString()
-            . $this->buildHavingString()
-            . $this->buildOrderByString()
-            . $this->buildLimitString()
-            . $this->buildOffsetString();
+            . $this->joinClause->toSql()
+            . $this->whereClause->toSql()
+            . $this->groupByClause->toSql()
+            . $this->havingClause->toSql()
+            . $this->orderByClause->toSql()
+            . $this->limitOffsetClause->toSql();
     }
 
     /**
@@ -388,10 +411,9 @@ class QueryBuilder
     {
         return 'DELETE ' . $this->buildDeleteFromString()
             . 'FROM ' . $this->buildTableString()
-            . $this->buildJoinString()
-            . $this->buildWhereString()
-            . $this->buildLimitString()
-            . $this->buildOffsetString();
+            . $this->joinClause->toSql()
+            . $this->whereClause->toSql()
+            . $this->limitOffsetClause->toSql();
     }
 
     /**
@@ -401,9 +423,7 @@ class QueryBuilder
      */
     public function groupBy(string $filter): QueryBuilder
     {
-        $this->groupBys[] = array(
-            'filter' => $filter
-        );
+        $this->groupByClause->add($filter);
         return $this;
     }
 
@@ -413,7 +433,7 @@ class QueryBuilder
      */
     public function clearGroupBy(): QueryBuilder
     {
-        $this->groupBys = [];
+        $this->groupByClause->clear();
         return $this;
     }
 
@@ -425,16 +445,7 @@ class QueryBuilder
      */
     public function orderBy(string $column, string $order = 'ASC'): QueryBuilder
     {
-        $order = strtoupper(trim($order));
-        if ($order !== 'ASC' && $order !== 'DESC') {
-            throw new InvalidArgumentException(
-                'Order must be ASC or DESC: ' . $order
-            );
-        }
-        $this->orderBys[] = array(
-            'column' => $column,
-            'order' => $order,
-        );
+        $this->orderByClause->add($column, $order);
         return $this;
     }
 
@@ -444,7 +455,7 @@ class QueryBuilder
      */
     public function clearOrderBy(): QueryBuilder
     {
-        $this->orderBys = [];
+        $this->orderByClause->clear();
         return $this;
     }
 
@@ -464,8 +475,7 @@ class QueryBuilder
         string $comparisonType = 'AND',
         bool $escape = true
     ): QueryBuilder {
-        $this->clearHavings();
-        $this->pushHaving($column, $having, $comparison, $comparisonType, $escape);
+        $this->havingClause->reset($column, $having, $comparison, $comparisonType, $escape);
         return $this;
     }
 
@@ -479,7 +489,7 @@ class QueryBuilder
      */
     public function orHaving(mixed $column, mixed $having, string $comparison = '=', bool $escape = true): QueryBuilder
     {
-        $this->pushHaving($column, $having, $comparison, 'OR', $escape);
+        $this->havingClause->append($column, $having, $comparison, 'OR', $escape);
         return $this;
     }
 
@@ -493,212 +503,18 @@ class QueryBuilder
      */
     public function andHaving(mixed $column, mixed $having, string $comparison = '=', bool $escape = true): QueryBuilder
     {
-        $this->pushHaving($column, $having, $comparison, 'AND', $escape);
+        $this->havingClause->append($column, $having, $comparison, 'AND', $escape);
         return $this;
     }
 
     /**
-     * Add a having to the conditions, clears out the where stack
+     * Clear the having stack
      * @return QueryBuilder
      */
     public function clearHavings(): QueryBuilder
     {
-        $this->havings = [];
+        $this->havingClause->clear();
         return $this;
-    }
-
-    /**
-     * Add a having to the conditions, clears out the where stack
-     * @param mixed $column The column being compared
-     * @param mixed $having The value being compared to
-     * @param string $comparison The comparison being done
-     * @param string $comparisonType Whether it is an and or an OR
-     * @param boolean $escape whether or not this value will be escaped
-     */
-    private function pushHaving(
-        mixed  $column,
-        mixed  $having,
-        string $comparison = '=',
-        string $comparisonType = 'AND',
-        bool   $escape = true
-    ): void {
-        $comparison = $this->normalizeComparison($comparison);
-        $comparisonType = $this->normalizeComparisonType($comparisonType);
-        $isLiteral = is_bool($having) || $having === null;
-        $column = $this->filterColumn($column);
-        $having = $this->filterColumn($having);
-        if ($isLiteral) {
-            $escape = false;
-        }
-        $this->havings[] = array(
-            'column' => $column,
-            'having' => $having,
-            'comparison' => $comparison,
-            'comparison_type' => $comparisonType,
-            'escape' => $escape
-        );
-    }
-
-    /**
-     * Push a join onto the join stack
-     * @param string $table
-     * @param string $conditions
-     * @param string $type
-     */
-    private function pushJoin(string $table, string $conditions, string $type): void
-    {
-        $this->joins[] = array(
-            'table' => $table,
-            'conditions' => $conditions,
-            'type' => $type,
-        );
-    }
-
-    /**
-     * Handle some special column value cases
-     * @param mixed $column
-     * @return string
-     */
-    private function filterColumn(mixed $column): string
-    {
-        if ($column === null) {
-            return 'NULL';
-        }
-        if ($column === true) {
-            return 'TRUE';
-        }
-        if ($column === false) {
-            return 'FALSE';
-        }
-        if (is_string($column)) {
-            return $column;
-        }
-        if (is_int($column) || is_float($column)) {
-            return (string) $column;
-        }
-        throw new InvalidArgumentException(
-            'Column and value must be a scalar or null'
-        );
-    }
-
-    /**
-     * Validate and normalize a SQL comparison operator.
-     * @param string $comparison
-     * @return string
-     * @throws InvalidArgumentException
-     */
-    private function normalizeComparison(string $comparison): string
-    {
-        $comparison = strtoupper(trim($comparison));
-        $allowed = array(
-            self::LESS_THAN,
-            self::LESS_THAN_OR_EQUALS,
-            self::GREATER_THAN,
-            self::GREATER_THAN_OR_EQUALS,
-            self::EQUAL,
-            self::NOT_EQUAL,
-            '<>',
-            self::IS,
-            self::IS_NOT,
-            self::LIKE,
-            self::NOT_LIKE,
-        );
-        if (!in_array($comparison, $allowed, true)) {
-            throw new InvalidArgumentException(
-                'Unsupported comparison operator: ' . $comparison
-            );
-        }
-        return $comparison;
-    }
-
-    /**
-     * Validate and normalize an AND/OR comparison type.
-     * @param string $comparisonType
-     * @return string
-     * @throws InvalidArgumentException
-     */
-    private function normalizeComparisonType(string $comparisonType): string
-    {
-        $comparisonType = strtoupper(trim($comparisonType));
-        if ($comparisonType !== 'AND' && $comparisonType !== 'OR') {
-            throw new InvalidArgumentException(
-                'Comparison type must be AND or OR: ' . $comparisonType
-            );
-        }
-        return $comparisonType;
-    }
-
-    /**
-     * Quote a simple identifier (optionally "table.column") using the
-     * database adapter's field quoting. Expressions, wildcards and already
-     * quoted identifiers are returned untouched.
-     * @param mixed $identifier
-     * @return mixed
-     */
-    private function quoteIdentifier(mixed $identifier): mixed
-    {
-        if (!$this->quoteIdentifiers || !is_string($identifier)) {
-            return $identifier;
-        }
-        if ($identifier === '*') {
-            return $identifier;
-        }
-        if (in_array($identifier, array('NULL', 'TRUE', 'FALSE'), true)) {
-            return $identifier;
-        }
-        if (preg_match('/[^A-Za-z0-9_.$]/', $identifier)) {
-            return $identifier;
-        }
-        $parts = explode('.', $identifier);
-        foreach ($parts as $key => $part) {
-            if ($part === '*') {
-                continue;
-            }
-            $parts[$key] = $this->dbInterface->fieldQuote($part);
-        }
-        return implode('.', $parts);
-    }
-
-    /**
-     * Push another value onto the where stack
-     * @param mixed $column The column being compared
-     * @param mixed $value The value being compared to
-     * @param string $comparison The comparison being done
-     * @param ?string $comparisonType Whether it is an AND or an OR
-     * @param boolean $escape whether or not this value will be escaped
-     */
-    private function pushWhere(
-        mixed  $column,
-        mixed  $value,
-        string $comparison,
-        ?string $comparisonType,
-        bool   $escape
-    ): void {
-        $comparison = $this->normalizeComparison($comparison);
-        if ($comparisonType !== null) {
-            $comparisonType = $this->normalizeComparisonType($comparisonType);
-        }
-        $isNull = ($value === null);
-        if ($isNull) {
-            if ($comparison === self::EQUAL) {
-                $comparison = self::IS;
-            } elseif ($comparison === self::NOT_EQUAL || $comparison === '<>') {
-                $comparison = self::IS_NOT;
-            }
-        }
-        $column = $this->filterColumn($column);
-        $isLiteral = $isNull || is_bool($value);
-        $value = $this->filterColumn($value);
-        if ($isLiteral) {
-            $escape = false;
-        }
-        $this->wheres[] = array(
-            'column' => $column,
-            'value' => $value,
-            'comparison' => $comparison,
-            'type' => $comparisonType,
-            'escape' => $escape,
-        );
     }
 
     /**
@@ -707,7 +523,7 @@ class QueryBuilder
      */
     public function clearWheres(): QueryBuilder
     {
-        $this->wheres = [];
+        $this->whereClause->clear();
         return $this;
     }
 
@@ -718,15 +534,7 @@ class QueryBuilder
      */
     public function setLimit(int|float|string|null $limit): QueryBuilder
     {
-        if ($limit === null) {
-            return $this->clearLimit();
-        }
-        $newLimit = (int) $limit;
-        if ($newLimit == $limit) {
-            $this->limit = $newLimit;
-        } else {
-            $this->clearLimit();
-        }
+        $this->limitOffsetClause->setLimit($limit);
         return $this;
     }
 
@@ -736,7 +544,7 @@ class QueryBuilder
      */
     public function clearLimit(): QueryBuilder
     {
-        $this->limit = null;
+        $this->limitOffsetClause->clearLimit();
         return $this;
     }
 
@@ -747,15 +555,7 @@ class QueryBuilder
      */
     public function setOffset(int|float|string|null $offset): QueryBuilder
     {
-        if ($offset === null) {
-            return $this->clearOffset();
-        }
-        $newOffset = (int) $offset;
-        if ($newOffset == $offset) {
-            $this->offset = $newOffset;
-        } else {
-            $this->clearOffset();
-        }
+        $this->limitOffsetClause->setOffset($offset);
         return $this;
     }
 
@@ -765,7 +565,7 @@ class QueryBuilder
      */
     public function clearOffset(): QueryBuilder
     {
-        $this->offset = null;
+        $this->limitOffsetClause->clearOffset();
         return $this;
     }
 
@@ -795,24 +595,12 @@ class QueryBuilder
     }
 
     /**
-     * Push a closing bracket into the where stack to end the grouping of conditions
-     * @return void
-     */
-    private function closedBracket(): void
-    {
-        $this->wheres[] = array(
-            'bracket' => 'CLOSE',
-        );
-    }
-
-    /**
      * Build the TABLE string part of the query
      * @return string
      */
     private function buildTableString(): string
     {
-        $tables = $this->buildAliasArray($this->tables, 'table');
-        return implode(', ', $tables);
+        return implode(', ', $this->buildAliasArray($this->tables, 'table'));
     }
 
     /**
@@ -824,166 +612,14 @@ class QueryBuilder
     private function buildAliasArray(array $array, string $default): array
     {
         $return = [];
-        foreach ($array as $a) {
-            $temp = $this->quoteIdentifier($a[$default]);
-            if ($a['alias']) {
-                $temp .= ' AS ' . $this->quoteIdentifier($a['alias']);
+        foreach ($array as $entry) {
+            $item = $this->identifierQuoter->quote($entry[$default]);
+            if ($entry['alias']) {
+                $item .= ' AS ' . $this->identifierQuoter->quote($entry['alias']);
             }
-            $return[] = $temp;
+            $return[] = $item;
         }
         return $return;
-    }
-
-    /**
-     * Build the WHERE string part of the query
-     * @return string
-     */
-    private function buildWhereString(): string
-    {
-        $first = true;
-        $afterOpen = false;
-        $string = '';
-        foreach ($this->wheres as $w) {
-            if (isset($w['bracket'])) {
-                if ($w['bracket'] === 'OPEN') {
-                    if (!$first && !$afterOpen) {
-                        $string .= ' ' . $w['type'] . ' ';
-                    }
-                    $string .= '( ';
-                    $afterOpen = true;
-                } else {
-                    $string .= ' )';
-                    $afterOpen = false;
-                }
-            } else {
-                if (!$first && !$afterOpen) {
-                    $string .= ' ' . $w['type'] . ' ';
-                }
-                $string .= $this->quoteIdentifier($w['column']) . ' ' . $w['comparison'] . ' ';
-                if ($w['escape']) {
-                    $string .= $this->dbInterface->quote($this->dbInterface->escape($w['value']));
-                } else {
-                    $string .= $w['value'];
-                }
-                $afterOpen = false;
-            }
-            $first = false;
-        }
-        if ($string !== '') {
-            $string = ' WHERE ' . $string;
-        }
-        return $string;
-    }
-
-    /**
-     * Build the JOIN string part of the query
-     * @return string
-     */
-    private function buildJoinString(): string
-    {
-        $string = '';
-        foreach ($this->joins as $j) {
-            $string .= ' ' . $j['type'] . ' ' . $this->quoteIdentifier($j['table']) . ' ON (' . $j['conditions'] . ')';
-        }
-        return $string;
-    }
-
-    /**
-     * Build the having part of the query
-     * @return string
-     */
-    private function buildHavingString(): string
-    {
-        $string = '';
-        if (!empty($this->havings)) {
-            $tmp = $this->havings[0];
-            $string .= ' HAVING ' . $this->quoteIdentifier($tmp['column']) . ' '
-                . $tmp['comparison'] . ' ' . $this->formatHavingValue($tmp);
-            $count = count($this->havings);
-            for ($i = 1; $i < $count; $i++) {
-                $having = $this->havings[$i];
-                $string .= ' ' . $having['comparison_type'] . ' '
-                    . $this->quoteIdentifier($having['column']) . ' ' . $having['comparison'] . ' '
-                    . $this->formatHavingValue($having);
-            }
-        }
-        return $string;
-    }
-
-    /**
-     * Render a HAVING value, quoting strings but leaving literals such as
-     * numbers and NULL/TRUE/FALSE unquoted.
-     * @param array $having
-     * @return string
-     */
-    private function formatHavingValue(array $having): string
-    {
-        if ($having['escape']) {
-            return $this->dbInterface->quote($this->dbInterface->escape($having['having']));
-        }
-        return $having['having'];
-    }
-
-    /**
-     * Build the GROUP BY part of the query
-     * @return string
-     */
-    private function buildGroupByString(): string
-    {
-        $string = '';
-        if (!empty($this->groupBys)) {
-            $string .= ' GROUP BY ';
-            $tmp = [];
-            foreach ($this->groupBys as $g) {
-                $tmp[] = $this->quoteIdentifier($g['filter']);
-            }
-            $string .= implode(', ', $tmp);
-        }
-        return $string;
-    }
-
-    /**
-     * Build the ORDER BY part of the query
-     * @return string
-     */
-    private function buildOrderByString(): string
-    {
-        $string = '';
-        if (!empty($this->orderBys)) {
-            $string .= ' ORDER BY ';
-            $tmp = [];
-            foreach ($this->orderBys as $o) {
-                $tmp[] = $this->quoteIdentifier($o['column']) . ' ' . $o['order'];
-            }
-            $string .= implode(', ', $tmp);
-        }
-        return $string;
-    }
-
-    /**
-     * Build the LIMIT part of the query
-     * @return string
-     */
-    private function buildLimitString(): string
-    {
-        $string = '';
-        if ($this->limit !== null) {
-            $string .= ' LIMIT ' . $this->limit;
-        }
-        return $string;
-    }
-
-    /**
-     * Build the OFFSET part of the query
-     * @return string
-     */
-    private function buildOffsetString(): string
-    {
-        $string = '';
-        if ($this->offset !== null && $this->limit !== null) {
-            $string .= ' OFFSET ' . $this->offset;
-        }
-        return $string;
     }
 
     /**
@@ -996,7 +632,7 @@ class QueryBuilder
         if ($this->deleteFroms) {
             $tables = [];
             foreach ($this->deleteFroms as $deleteFrom) {
-                $tables[] = $this->quoteIdentifier($deleteFrom);
+                $tables[] = $this->identifierQuoter->quote($deleteFrom);
             }
             $string .= implode(',', $tables) . ' ';
         }

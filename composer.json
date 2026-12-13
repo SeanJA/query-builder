@@ -44,7 +44,7 @@
             "vendor/bin/phpunit --configuration ./phpunit.xml"
         ],
         "phpmd": [
-            "vendor/bin/phpmd ./source text codesize,naming,unusedcode"
+            "vendor/bin/phpmd ./source text phpmd.xml"
         ],
         "coverage": [
             "@phpunit --coverage-clover clover.xml"
@@ -54,7 +54,8 @@
         ],
         "build": [
             "@phpunit",
-            "@phpcs"
+            "@phpcs",
+            "@phpmd"
         ],
         "analysis": [
             "@phpmd"
