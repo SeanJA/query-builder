@@ -13,7 +13,7 @@ use SeanJA\Sql\IdentifierQuoter;
 class OrderByClause
 {
     /**
-     * @var array
+     * @var list<array{column: string, order: string}>
      */
     private array $orderBys = [];
 
@@ -55,7 +55,7 @@ class OrderByClause
     }
 
     /**
-     * @return array
+     * @return list<array{column: string, order: string}>
      */
     public function all(): array
     {

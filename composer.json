@@ -6,9 +6,10 @@
         "php": ">=8.2"
     },
     "require-dev": {
+        "phpmd/phpmd": "^2.15",
+        "phpstan/phpstan": "^2.4",
         "phpunit/phpunit": "^11.5",
-        "squizlabs/php_codesniffer": "^3.13",
-        "phpmd/phpmd": "^2.15"
+        "squizlabs/php_codesniffer": "^3.13"
     },
     "license": [
         "MIT",
@@ -38,13 +39,16 @@
     },
     "scripts": {
         "phpcs": [
-            "vendor/bin/phpcs --standard=PSR2 --extensions=php ./source"
+            "vendor/bin/phpcs --standard=phpcs.xml"
         ],
         "phpunit": [
             "vendor/bin/phpunit --configuration ./phpunit.xml"
         ],
         "phpmd": [
             "vendor/bin/phpmd ./source text phpmd.xml"
+        ],
+        "phpstan": [
+            "vendor/bin/phpstan analyse --no-progress"
         ],
         "coverage": [
             "@phpunit --coverage-clover clover.xml"
@@ -55,10 +59,12 @@
         "build": [
             "@phpunit",
             "@phpcs",
-            "@phpmd"
+            "@phpmd",
+            "@phpstan"
         ],
         "analysis": [
-            "@phpmd"
+            "@phpmd",
+            "@phpstan"
         ]
     }
 }

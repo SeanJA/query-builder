@@ -5,16 +5,20 @@ declare(strict_types=1);
 namespace SeanJA\Clause;
 
 use SeanJA\Sql\ComparisonValidator;
+use SeanJA\Sql\ConditionNormalizer;
 use SeanJA\Sql\IdentifierQuoter;
 use SeanJA\Sql\ValueFormatter;
 
 /**
  * Owns the HAVING condition stack and renders its SQL fragment.
+ *
+ * Conditions are normalized exactly like WHERE conditions, so a null HAVING
+ * value is rendered as `IS NULL` / `IS NOT NULL` rather than `= NULL`.
  */
 class HavingClause
 {
     /**
-     * @var array
+     * @var list<array{column: string, value: string, comparison: string, type: string, escape: bool}>
      */
     private array $havings = [];
 
@@ -22,6 +26,11 @@ class HavingClause
      * @var ComparisonValidator
      */
     private ComparisonValidator $validator;
+
+    /**
+     * @var ConditionNormalizer
+     */
+    private ConditionNormalizer $normalizer;
 
     /**
      * @var ValueFormatter
@@ -35,10 +44,12 @@ class HavingClause
 
     public function __construct(
         ComparisonValidator $validator,
+        ConditionNormalizer $normalizer,
         ValueFormatter $formatter,
         IdentifierQuoter $quoter
     ) {
         $this->validator = $validator;
+        $this->normalizer = $normalizer;
         $this->formatter = $formatter;
         $this->quoter = $quoter;
     }
@@ -60,7 +71,7 @@ class HavingClause
         string $type,
         bool $escape
     ): void {
-        $this->havings = [];
+        $this->clear();
         $this->append($column, $having, $comparison, $type, $escape);
     }
 
@@ -81,20 +92,13 @@ class HavingClause
         string $type,
         bool $escape
     ): void {
-        $comparison = $this->validator->comparison($comparison);
-        $type = $this->validator->type($type);
-        $isLiteral = is_bool($having) || $having === null;
-        $column = $this->formatter->filter($column);
-        $having = $this->formatter->filter($having);
-        if ($isLiteral) {
-            $escape = false;
-        }
+        $condition = $this->normalizer->normalize($column, $having, $comparison, $escape);
         $this->havings[] = array(
-            'column' => $column,
-            'having' => $having,
-            'comparison' => $comparison,
-            'comparison_type' => $type,
-            'escape' => $escape,
+            'column' => $condition['column'],
+            'value' => $condition['value'],
+            'comparison' => $condition['comparison'],
+            'type' => $this->validator->type($type),
+            'escape' => $condition['escape'],
         );
     }
 
@@ -107,7 +111,7 @@ class HavingClause
     }
 
     /**
-     * @return array
+     * @return list<array{column: string, value: string, comparison: string, type: string, escape: bool}>
      */
     public function all(): array
     {
@@ -129,11 +133,11 @@ class HavingClause
         for ($i = 0; $i < $count; $i++) {
             $having = $this->havings[$i];
             if ($i > 0) {
-                $sql .= ' ' . $having['comparison_type'] . ' ';
+                $sql .= ' ' . $having['type'] . ' ';
             }
             $sql .= $this->quoter->quote($having['column']) . ' '
                 . $having['comparison'] . ' '
-                . $this->formatter->format($having['having'], $having['escape']);
+                . $this->formatter->format($having['value'], $having['escape']);
         }
         return $sql;
     }
