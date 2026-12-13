@@ -36,16 +36,3 @@ jobs:
 
       - name: Run tests
         run: composer test
-
-  docker:
-    name: Docker Compose
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Build image
-        run: docker compose build
-
-      - name: Run tests in container
-        run: docker compose run --rm tests
