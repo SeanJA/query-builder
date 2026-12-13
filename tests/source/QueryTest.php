@@ -603,10 +603,18 @@ class QueryTest extends PHPUnit_Framework_TestCase {
 		$expected = null;
 		$this->assertEquals($expected, $this->q->offset);
 
-		$this->q->setOffset(40);
+		$this->q->setLimit(10)->setOffset(40);
 
-		$sql_expected = "SELECT * FROM table OFFSET 40";
+		$sql_expected = "SELECT * FROM table LIMIT 10 OFFSET 40";
 		$this->assertEquals($sql_expected,$this->q->buildSelect());
+	}
+
+	public function testOffsetWithoutLimitIsOmitted(){
+		$this->q->table('table')
+				->setOffset(40);
+
+		$sql_expected = 'SELECT * FROM table';
+		$this->assertEquals($sql_expected, $this->q->buildSelect());
 	}
 	
 	public function testDelete(){
@@ -637,5 +645,56 @@ class QueryTest extends PHPUnit_Framework_TestCase {
 				->andWhere('t2', 'foo_2');
 		$this->assertEquals($expected_delete, $this->q->buildDelete());
 		$this->assertEquals($expected_select, $this->q->buildSelect());
+	}
+
+	public function testHavingBeforeOrderBy(){
+		$this->q->table('table')
+				->groupBy('group_col')
+				->having('count_col', 1)
+				->orderBy('order_col', 'DESC');
+
+		$sql_expected = "SELECT * FROM table GROUP BY group_col HAVING count_col = '1' ORDER BY order_col DESC";
+		$this->assertEquals($sql_expected, $this->q->buildSelect());
+	}
+
+	public function testBuildSelectIsRepeatable(){
+		$this->q->table('table')
+				->having('a', 1)
+				->andHaving('b', 2);
+
+		$sql_expected = "SELECT * FROM table HAVING a = '1' AND b = '2'";
+		$this->assertEquals($sql_expected, $this->q->buildSelect());
+		$this->assertEquals($sql_expected, $this->q->buildSelect());
+		$this->assertEquals($sql_expected, $this->q->buildSelect());
+	}
+
+	public function testGroupAfterConditionUsesOrConnector(){
+		$this->q->table('table')
+				->where('a', 1)
+				->beginOr()
+				->andWhere('b', 2)
+				->endOr();
+
+		$sql_expected = "SELECT * FROM table WHERE a = '1' OR ( b = '2' )";
+		$this->assertEquals($sql_expected, $this->q->buildSelect());
+	}
+
+	public function testGroupAfterConditionUsesAndConnector(){
+		$this->q->table('table')
+				->where('a', 1)
+				->beginAnd()
+				->orWhere('b', 2)
+				->endAnd();
+
+		$sql_expected = "SELECT * FROM table WHERE a = '1' AND ( b = '2' )";
+		$this->assertEquals($sql_expected, $this->q->buildSelect());
+	}
+
+	public function testLimitZeroIsRendered(){
+		$this->q->table('table')
+				->setLimit(0);
+
+		$sql_expected = 'SELECT * FROM table LIMIT 0';
+		$this->assertEquals($sql_expected, $this->q->buildSelect());
 	}
 }

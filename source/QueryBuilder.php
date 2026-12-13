@@ -345,16 +345,16 @@ class QueryBuilder
      */
     public function buildSelect()
     {
-        $delete = 'SELECT ' . $this->buildColumnString()
+        $select = 'SELECT ' . $this->buildColumnString()
             . ' FROM ' . $this->buildTableString()
             . $this->buildJoinString()
             . $this->buildWhereString()
             . $this->buildGroupByString()
-            . $this->buildOrderByString()
             . $this->buildHavingString()
+            . $this->buildOrderByString()
             . $this->buildLimitString()
             . $this->buildOffsetString();
-        return $delete;
+        return $select;
     }
 
     /**
@@ -363,13 +363,13 @@ class QueryBuilder
      */
     public function buildDelete()
     {
-        $select = 'DELETE ' . $this->buildDeleteFromString()
+        $delete = 'DELETE ' . $this->buildDeleteFromString()
             . 'FROM ' . $this->buildTableString()
             . $this->buildJoinString()
             . $this->buildWhereString()
             . $this->buildLimitString()
             . $this->buildOffsetString();
-        return $select;
+        return $delete;
     }
 
     /**
@@ -693,34 +693,36 @@ class QueryBuilder
     private function buildWhereString()
     {
         $first = true;
-        $bracket = false;
+        $afterOpen = false;
         $string = '';
         foreach ($this->wheres as $w) {
-            if ($first) {
-                $string = ' WHERE ';
-                $first = false;
-            } else {
-                if (!$bracket && !isset($w['bracket'])) {
-                    $string .= ' ' . $w['type'] . ' ';
-                } else {
-                    $bracket = false;
-                }
-            }
             if (isset($w['bracket'])) {
                 if ($w['bracket'] === 'OPEN') {
+                    if (!$first && !$afterOpen) {
+                        $string .= ' ' . $w['type'] . ' ';
+                    }
                     $string .= '( ';
-                    $bracket = true;
+                    $afterOpen = true;
                 } else {
                     $string .= ' )';
+                    $afterOpen = false;
                 }
             } else {
+                if (!$first && !$afterOpen) {
+                    $string .= ' ' . $w['type'] . ' ';
+                }
                 $string .= $w['column'] . ' ' . $w['comparison'] . ' ';
                 if ($w['escape']) {
                     $string .= $this->dbInterface->quote($this->dbInterface->escape($w['value']));
                 } else {
                     $string .= $w['value'];
                 }
+                $afterOpen = false;
             }
+            $first = false;
+        }
+        if ($string !== '') {
+            $string = ' WHERE ' . $string;
         }
         return $string;
     }
@@ -746,13 +748,15 @@ class QueryBuilder
     {
         $string = '';
         if (!empty($this->havings)) {
-            $tmp = array_shift($this->havings);
+            $tmp = $this->havings[0];
             $string .= ' HAVING ' . $tmp['column'] . ' ' . $tmp['comparison'] . ' ' .
                 $this->dbInterface->quote($this->dbInterface->escape($tmp['having']));
-        }
-        foreach ($this->havings as $h) {
-            $string .= ' ' . $h['comparison_type'] . ' ' . $h['column'] . ' ' . $h['comparison'] . ' ' .
-                $this->dbInterface->quote($this->dbInterface->escape($h['having']));
+            $count = count($this->havings);
+            for ($i = 1; $i < $count; $i++) {
+                $h = $this->havings[$i];
+                $string .= ' ' . $h['comparison_type'] . ' ' . $h['column'] . ' ' . $h['comparison'] . ' ' .
+                    $this->dbInterface->quote($this->dbInterface->escape($h['having']));
+            }
         }
         return $string;
     }
@@ -800,7 +804,7 @@ class QueryBuilder
     private function buildLimitString()
     {
         $string = '';
-        if ($this->limit) {
+        if ($this->limit !== null) {
             $string .= ' LIMIT ' . $this->limit;
         }
         return $string;
@@ -813,7 +817,7 @@ class QueryBuilder
     private function buildOffsetString()
     {
         $string = '';
-        if ($this->offset) {
+        if ($this->offset !== null && $this->limit !== null) {
             $string .= ' OFFSET ' . $this->offset;
         }
         return $string;
