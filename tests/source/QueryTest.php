@@ -1,11 +1,10 @@
 <?php
 namespace Tests\SeanJA;
-require_once __DIR__.'/../bootstrap.php';
 
-use PHPUnit_Framework_TestCase;
+use PHPUnit\Framework\TestCase;
 use SeanJA\QueryBuilder;
 
-class QueryTest extends PHPUnit_Framework_TestCase {
+class QueryTest extends TestCase {
 
 	/**
 	 * @var QueryBuilder
@@ -16,7 +15,7 @@ class QueryTest extends PHPUnit_Framework_TestCase {
 	 * Sets up the fixture, for example, opens a network connection.
 	 * This method is called before a test is executed.
 	 */
-	protected function setUp() {
+	protected function setUp(): void {
 		$db = new Db();
 		$this->q = new QueryBuilder($db);
 	}
@@ -25,7 +24,7 @@ class QueryTest extends PHPUnit_Framework_TestCase {
 	 * Tears down the fixture, for example, closes a network connection.
 	 * This method is called after a test is executed.
 	 */
-	protected function tearDown() {
+	protected function tearDown(): void {
 		$this->q = null;
 	}
 	/**
@@ -695,6 +694,86 @@ class QueryTest extends PHPUnit_Framework_TestCase {
 				->setLimit(0);
 
 		$sql_expected = 'SELECT * FROM table LIMIT 0';
+		$this->assertEquals($sql_expected, $this->q->buildSelect());
+	}
+
+	public function testWhereNullUsesIs(){
+		$this->q->table('table')
+				->where('a', null);
+
+		$sql_expected = 'SELECT * FROM table WHERE a IS NULL';
+		$this->assertEquals($sql_expected, $this->q->buildSelect());
+	}
+
+	public function testWhereNullNotEqualToUsesIsNot(){
+		$this->q->table('table')
+				->where('a', null, '!=');
+
+		$sql_expected = 'SELECT * FROM table WHERE a IS NOT NULL';
+		$this->assertEquals($sql_expected, $this->q->buildSelect());
+	}
+
+	public function testZeroColumnIsRendered(){
+		$this->q->table('table')
+				->column('0');
+
+		$sql_expected = 'SELECT 0 FROM table';
+		$this->assertEquals($sql_expected, $this->q->buildSelect());
+	}
+
+	public function testIdentifierQuoting(){
+		$this->q->setIdentifierQuoting()
+				->table('table', 't')
+				->column('t.col', 'c')
+				->where('t.id', 1)
+				->groupBy('t.col')
+				->having('t.count', 2)
+				->orderBy('t.col');
+
+		$sql_expected = "SELECT `t`.`col` AS `c` FROM `table` AS `t` WHERE `t`.`id` = '1' " .
+			"GROUP BY `t`.`col` HAVING `t`.`count` = '2' ORDER BY `t`.`col` ASC";
+		$this->assertEquals($sql_expected, $this->q->buildSelect());
+	}
+
+	public function testIdentifierQuotingLeavesExpressionsAlone(){
+		$this->q->setIdentifierQuoting()
+				->table('table')
+				->column('COUNT(*)', 'total');
+
+		$sql_expected = 'SELECT COUNT(*) AS `total` FROM `table`';
+		$this->assertEquals($sql_expected, $this->q->buildSelect());
+	}
+
+	public function testIdentifierQuotingLeavesLiteralsAlone(){
+		$this->q->setIdentifierQuoting()
+				->table('table')
+				->column(null)
+				->where('active', true);
+
+		$sql_expected = 'SELECT NULL FROM `table` WHERE `active` = TRUE';
+		$this->assertEquals($sql_expected, $this->q->buildSelect());
+	}
+
+	public function testWhereRejectsInvalidComparison(){
+		$this->expectException(\InvalidArgumentException::class);
+		$this->q->where('a', 1, '= 1 OR 1 = 1');
+	}
+
+	public function testHavingRejectsInvalidComparisonType(){
+		$this->expectException(\InvalidArgumentException::class);
+		$this->q->having('a', 1, '=', 'XOR');
+	}
+
+	public function testOrderByRejectsInvalidDirection(){
+		$this->expectException(\InvalidArgumentException::class);
+		$this->q->orderBy('a', 'ASC; DROP TABLE users');
+	}
+
+	public function testOrderByNormalizesDirection(){
+		$this->q->table('table')
+				->orderBy('a', 'desc');
+
+		$sql_expected = 'SELECT * FROM table ORDER BY a DESC';
 		$this->assertEquals($sql_expected, $this->q->buildSelect());
 	}
 }
