@@ -453,7 +453,7 @@ class QueryBuilder
      * @param mixed $column The column being compared
      * @param mixed $having The value being compared to
      * @param string $comparison The comparison being done
-     * @param string $comparison_type Whether it is an and or an OR
+     * @param string $comparisonType Whether it is an and or an OR
      * @param boolean $escape whether or not this value will be escaped
      * @return QueryBuilder
      */
@@ -461,11 +461,11 @@ class QueryBuilder
         mixed $column,
         mixed $having,
         string $comparison = '=',
-        string $comparison_type = 'AND',
+        string $comparisonType = 'AND',
         bool $escape = true
     ): QueryBuilder {
         $this->clearHavings();
-        $this->pushHaving($column, $having, $comparison, $comparison_type, $escape);
+        $this->pushHaving($column, $having, $comparison, $comparisonType, $escape);
         return $this;
     }
 
@@ -512,29 +512,29 @@ class QueryBuilder
      * @param mixed $column The column being compared
      * @param mixed $having The value being compared to
      * @param string $comparison The comparison being done
-     * @param string $comparison_type Whether it is an and or an OR
+     * @param string $comparisonType Whether it is an and or an OR
      * @param boolean $escape whether or not this value will be escaped
      */
     private function pushHaving(
         mixed  $column,
         mixed  $having,
         string $comparison = '=',
-        string $comparison_type = 'AND',
+        string $comparisonType = 'AND',
         bool   $escape = true
     ): void {
         $comparison = $this->normalizeComparison($comparison);
-        $comparison_type = $this->normalizeComparisonType($comparison_type);
-        $is_literal = is_bool($having) || $having === null;
+        $comparisonType = $this->normalizeComparisonType($comparisonType);
+        $isLiteral = is_bool($having) || $having === null;
         $column = $this->filterColumn($column);
         $having = $this->filterColumn($having);
-        if ($is_literal) {
+        if ($isLiteral) {
             $escape = false;
         }
         $this->havings[] = array(
             'column' => $column,
             'having' => $having,
             'comparison' => $comparison,
-            'comparison_type' => $comparison_type,
+            'comparison_type' => $comparisonType,
             'escape' => $escape
         );
     }
@@ -664,22 +664,22 @@ class QueryBuilder
      * @param mixed $column The column being compared
      * @param mixed $value The value being compared to
      * @param string $comparison The comparison being done
-     * @param ?string $comparison_type Whether it is an AND or an OR
+     * @param ?string $comparisonType Whether it is an AND or an OR
      * @param boolean $escape whether or not this value will be escaped
      */
     private function pushWhere(
         mixed  $column,
         mixed  $value,
         string $comparison,
-        ?string $comparison_type,
+        ?string $comparisonType,
         bool   $escape
     ): void {
         $comparison = $this->normalizeComparison($comparison);
-        if ($comparison_type !== null) {
-            $comparison_type = $this->normalizeComparisonType($comparison_type);
+        if ($comparisonType !== null) {
+            $comparisonType = $this->normalizeComparisonType($comparisonType);
         }
-        $is_null = ($value === null);
-        if ($is_null) {
+        $isNull = ($value === null);
+        if ($isNull) {
             if ($comparison === self::EQUAL) {
                 $comparison = self::IS;
             } elseif ($comparison === self::NOT_EQUAL || $comparison === '<>') {
@@ -687,16 +687,16 @@ class QueryBuilder
             }
         }
         $column = $this->filterColumn($column);
-        $is_literal = $is_null || is_bool($value);
+        $isLiteral = $isNull || is_bool($value);
         $value = $this->filterColumn($value);
-        if ($is_literal) {
+        if ($isLiteral) {
             $escape = false;
         }
         $this->wheres[] = array(
             'column' => $column,
             'value' => $value,
             'comparison' => $comparison,
-            'type' => $comparison_type,
+            'type' => $comparisonType,
             'escape' => $escape,
         );
     }
@@ -721,9 +721,9 @@ class QueryBuilder
         if ($limit === null) {
             return $this->clearLimit();
         }
-        $new_limit = (int) $limit;
-        if ($new_limit == $limit) {
-            $this->limit = $new_limit;
+        $newLimit = (int) $limit;
+        if ($newLimit == $limit) {
+            $this->limit = $newLimit;
         } else {
             $this->clearLimit();
         }
@@ -750,9 +750,9 @@ class QueryBuilder
         if ($offset === null) {
             return $this->clearOffset();
         }
-        $new_offset = (int) $offset;
-        if ($new_offset == $offset) {
-            $this->offset = $new_offset;
+        $newOffset = (int) $offset;
+        if ($newOffset == $offset) {
+            $this->offset = $newOffset;
         } else {
             $this->clearOffset();
         }
@@ -771,12 +771,12 @@ class QueryBuilder
 
     /**
      * Add a TABLE to the list of TABLEs to delete from
-     * @param string $delete_from
+     * @param string $deleteFrom
      * @return QueryBuilder
      */
-    public function deleteFrom(string $delete_from): QueryBuilder
+    public function deleteFrom(string $deleteFrom): QueryBuilder
     {
-        $this->deleteFroms[] = $delete_from;
+        $this->deleteFroms[] = $deleteFrom;
         return $this;
     }
 

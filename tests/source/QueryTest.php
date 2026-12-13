@@ -101,7 +101,7 @@ class QueryTest extends TestCase
                 ->column('test_2', 'test')
                 ->table('test_3', 'test_2');
 
-        $expected_tables = array(
+        $expectedTables = array(
             array(
                 'table'=>'test',
                 'alias'=>null
@@ -111,14 +111,14 @@ class QueryTest extends TestCase
                 'alias'=>'test_2'
             )
         );
-        $expected_columns = array(
+        $expectedColumns = array(
             array(
                 'column'=>'test_2',
                 'alias'=>'test'
             )
         );
-        $this->assertEquals($expected_tables, $this->q->tables);
-        $this->assertEquals($expected_columns, $this->q->columns);
+        $this->assertEquals($expectedTables, $this->q->tables);
+        $this->assertEquals($expectedColumns, $this->q->columns);
     }
     public function testFirstWhere()
     {
@@ -470,8 +470,8 @@ class QueryTest extends TestCase
                 ->groupBy('test_1');
         $expected = array('filter'=>'test_1');
         $this->assertEquals($expected, $this->q->groupBys[0]);
-        $sql_expected = 'SELECT * FROM table GROUP BY test_1';
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = 'SELECT * FROM table GROUP BY test_1';
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testMultipleGroupBy()
@@ -488,8 +488,8 @@ class QueryTest extends TestCase
             ),
         );
         $this->assertEquals($expected, $this->q->groupBys);
-        $sql_expected = 'SELECT * FROM table GROUP BY test_1, test_2';
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = 'SELECT * FROM table GROUP BY test_1, test_2';
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testClearGroupBy()
@@ -500,8 +500,8 @@ class QueryTest extends TestCase
                 ->clearGroupBy();
         $expected = array();
         $this->assertEquals($expected, $this->q->groupBys);
-        $sql_expected = 'SELECT * FROM table';
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = 'SELECT * FROM table';
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testOneOrderBy()
@@ -513,8 +513,8 @@ class QueryTest extends TestCase
             'order'=>'ASC'
         );
         $this->assertEquals($expected, $this->q->orderBys[0]);
-        $sql_expected = 'SELECT * FROM table ORDER BY test_1 ASC';
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = 'SELECT * FROM table ORDER BY test_1 ASC';
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testMultipleOrderBy()
@@ -533,8 +533,8 @@ class QueryTest extends TestCase
             ),
         );
         $this->assertEquals($expected, $this->q->orderBys);
-        $sql_expected = 'SELECT * FROM table ORDER BY test_1 ASC, test_2 DESC';
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = 'SELECT * FROM table ORDER BY test_1 ASC, test_2 DESC';
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testClearOrderBy()
@@ -545,8 +545,8 @@ class QueryTest extends TestCase
                 ->clearOrderBy();
         $expected = array();
         $this->assertEquals($expected, $this->q->orderBys);
-        $sql_expected = 'SELECT * FROM table';
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = 'SELECT * FROM table';
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testOneHaving()
@@ -562,8 +562,8 @@ class QueryTest extends TestCase
         );
         $this->assertEquals($expected, $this->q->havings[0]);
 
-        $sql_expected = "SELECT * FROM table HAVING test_1 = 'test_2'";
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = "SELECT * FROM table HAVING test_1 = 'test_2'";
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testMultipleHaving()
@@ -597,8 +597,8 @@ class QueryTest extends TestCase
         );
         $this->assertEquals($expected, $this->q->havings);
 
-        $sql_expected = "SELECT * FROM table HAVING test_1 = 'test_2' AND test_3 <> 'test_4' OR test_5 IS NOT 'test_6'";
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = "SELECT * FROM table HAVING test_1 = 'test_2' AND test_3 <> 'test_4' OR test_5 IS NOT 'test_6'";
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testLimit()
@@ -622,8 +622,8 @@ class QueryTest extends TestCase
 
         $this->q->setLimit(40);
 
-        $sql_expected = "SELECT * FROM table LIMIT 40";
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = "SELECT * FROM table LIMIT 40";
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testOffset()
@@ -647,8 +647,8 @@ class QueryTest extends TestCase
 
         $this->q->setLimit(10)->setOffset(40);
 
-        $sql_expected = "SELECT * FROM table LIMIT 10 OFFSET 40";
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = "SELECT * FROM table LIMIT 10 OFFSET 40";
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testOffsetWithoutLimitIsOmitted()
@@ -656,8 +656,8 @@ class QueryTest extends TestCase
         $this->q->table('table')
                 ->setOffset(40);
 
-        $sql_expected = 'SELECT * FROM table';
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = 'SELECT * FROM table';
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testDelete()
@@ -684,13 +684,13 @@ class QueryTest extends TestCase
 
     public function testDeleteSelect()
     {
-        $expected_delete = "DELETE FROM test WHERE t1 = 'foo' AND t2 = 'foo_2'";
-        $expected_select = "SELECT * FROM test WHERE t1 = 'foo' AND t2 = 'foo_2'";
+        $expectedDelete = "DELETE FROM test WHERE t1 = 'foo' AND t2 = 'foo_2'";
+        $expectedSelect = "SELECT * FROM test WHERE t1 = 'foo' AND t2 = 'foo_2'";
         $this->q->table('test')
                 ->where('t1', 'foo')
                 ->andWhere('t2', 'foo_2');
-        $this->assertEquals($expected_delete, $this->q->buildDelete());
-        $this->assertEquals($expected_select, $this->q->buildSelect());
+        $this->assertEquals($expectedDelete, $this->q->buildDelete());
+        $this->assertEquals($expectedSelect, $this->q->buildSelect());
     }
 
     public function testHavingBeforeOrderBy()
@@ -700,8 +700,8 @@ class QueryTest extends TestCase
                 ->having('count_col', 1)
                 ->orderBy('order_col', 'DESC');
 
-        $sql_expected = "SELECT * FROM table GROUP BY group_col HAVING count_col = '1' ORDER BY order_col DESC";
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = "SELECT * FROM table GROUP BY group_col HAVING count_col = '1' ORDER BY order_col DESC";
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testBuildSelectIsRepeatable()
@@ -710,10 +710,10 @@ class QueryTest extends TestCase
                 ->having('a', 1)
                 ->andHaving('b', 2);
 
-        $sql_expected = "SELECT * FROM table HAVING a = '1' AND b = '2'";
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = "SELECT * FROM table HAVING a = '1' AND b = '2'";
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testGroupAfterConditionUsesOrConnector()
@@ -724,8 +724,8 @@ class QueryTest extends TestCase
                 ->andWhere('b', 2)
                 ->endOr();
 
-        $sql_expected = "SELECT * FROM table WHERE a = '1' OR ( b = '2' )";
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = "SELECT * FROM table WHERE a = '1' OR ( b = '2' )";
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testGroupAfterConditionUsesAndConnector()
@@ -736,8 +736,8 @@ class QueryTest extends TestCase
                 ->orWhere('b', 2)
                 ->endAnd();
 
-        $sql_expected = "SELECT * FROM table WHERE a = '1' AND ( b = '2' )";
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = "SELECT * FROM table WHERE a = '1' AND ( b = '2' )";
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testLimitZeroIsRendered()
@@ -745,8 +745,8 @@ class QueryTest extends TestCase
         $this->q->table('table')
                 ->setLimit(0);
 
-        $sql_expected = 'SELECT * FROM table LIMIT 0';
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = 'SELECT * FROM table LIMIT 0';
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testWhereNullUsesIs()
@@ -754,8 +754,8 @@ class QueryTest extends TestCase
         $this->q->table('table')
                 ->where('a', null);
 
-        $sql_expected = 'SELECT * FROM table WHERE a IS NULL';
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = 'SELECT * FROM table WHERE a IS NULL';
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testWhereNullNotEqualToUsesIsNot()
@@ -763,8 +763,8 @@ class QueryTest extends TestCase
         $this->q->table('table')
                 ->where('a', null, '!=');
 
-        $sql_expected = 'SELECT * FROM table WHERE a IS NOT NULL';
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = 'SELECT * FROM table WHERE a IS NOT NULL';
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testZeroColumnIsRendered()
@@ -772,8 +772,8 @@ class QueryTest extends TestCase
         $this->q->table('table')
                 ->column('0');
 
-        $sql_expected = 'SELECT 0 FROM table';
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = 'SELECT 0 FROM table';
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testIdentifierQuoting()
@@ -786,9 +786,9 @@ class QueryTest extends TestCase
                 ->having('t.count', 2)
                 ->orderBy('t.col');
 
-        $sql_expected = "SELECT `t`.`col` AS `c` FROM `table` AS `t` WHERE `t`.`id` = '1' " .
+        $sqlExpected = "SELECT `t`.`col` AS `c` FROM `table` AS `t` WHERE `t`.`id` = '1' " .
             "GROUP BY `t`.`col` HAVING `t`.`count` = '2' ORDER BY `t`.`col` ASC";
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testIdentifierQuotingLeavesExpressionsAlone()
@@ -797,8 +797,8 @@ class QueryTest extends TestCase
                 ->table('table')
                 ->column('COUNT(*)', 'total');
 
-        $sql_expected = 'SELECT COUNT(*) AS `total` FROM `table`';
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = 'SELECT COUNT(*) AS `total` FROM `table`';
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testIdentifierQuotingLeavesLiteralsAlone()
@@ -808,8 +808,8 @@ class QueryTest extends TestCase
                 ->column(null)
                 ->where('active', true);
 
-        $sql_expected = 'SELECT NULL FROM `table` WHERE `active` = TRUE';
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = 'SELECT NULL FROM `table` WHERE `active` = TRUE';
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 
     public function testWhereRejectsInvalidComparison()
@@ -835,7 +835,7 @@ class QueryTest extends TestCase
         $this->q->table('table')
                 ->orderBy('a', 'desc');
 
-        $sql_expected = 'SELECT * FROM table ORDER BY a DESC';
-        $this->assertEquals($sql_expected, $this->q->buildSelect());
+        $sqlExpected = 'SELECT * FROM table ORDER BY a DESC';
+        $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
 }
