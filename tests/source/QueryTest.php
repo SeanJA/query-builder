@@ -838,4 +838,41 @@ class QueryTest extends TestCase
         $sqlExpected = 'SELECT * FROM table ORDER BY a DESC';
         $this->assertEquals($sqlExpected, $this->q->buildSelect());
     }
+
+    public function testClearWheres()
+    {
+        $this->q->table('table')
+                ->where('a', 1);
+        $this->q->clearWheres();
+
+        $this->assertSame(array(), $this->q->wheres);
+        $this->assertSame('SELECT * FROM table', $this->q->buildSelect());
+    }
+
+    public function testClearHavings()
+    {
+        $this->q->table('table')
+                ->having('a', 'b');
+        $this->q->clearHavings();
+
+        $this->assertSame(array(), $this->q->havings);
+        $this->assertSame('SELECT * FROM table', $this->q->buildSelect());
+    }
+
+    public function testHavingWithBooleanLiteralIsUnquoted()
+    {
+        $this->q->table('table')
+                ->having('a', true);
+
+        $this->assertSame('SELECT * FROM table HAVING a = TRUE', $this->q->buildSelect());
+    }
+
+    public function testIdentifierQuotingAccessor()
+    {
+        $this->assertFalse($this->q->quoteIdentifiers);
+
+        $this->q->setIdentifierQuoting();
+
+        $this->assertTrue($this->q->quoteIdentifiers);
+    }
 }

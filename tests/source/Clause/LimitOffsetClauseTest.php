@@ -70,4 +70,14 @@ class LimitOffsetClauseTest extends TestCase
         $this->assertNull($this->clause->getLimit());
         $this->assertNull($this->clause->getOffset());
     }
+
+    public function testNullClearsOffset(): void
+    {
+        $this->clause->setLimit(1);
+        $this->clause->setOffset(2);
+        $this->clause->setOffset(null);
+
+        $this->assertNull($this->clause->getOffset());
+        $this->assertSame(' LIMIT 1', $this->clause->toSql());
+    }
 }
