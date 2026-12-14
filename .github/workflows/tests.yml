@@ -55,8 +55,5 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
-      - name: Generate coverage
+      - name: Enforce 100% coverage
         run: composer coverage
-
-      - name: Verify coverage report was written
-        run: test -s clover.xml

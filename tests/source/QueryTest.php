@@ -875,6 +875,24 @@ class QueryTest extends TestCase
         $this->q->where('a', 1, '= 1 OR 1 = 1');
     }
 
+    public function testWhereRejectsEmptyColumn(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->q->where('', 1);
+    }
+
+    public function testJoinRejectsEmptyTable(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->q->join('', 'a.id = b.id');
+    }
+
+    public function testJoinRejectsEmptyConditions(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->q->join('b', '   ');
+    }
+
     public function testHavingRejectsInvalidComparisonType(): void
     {
         $this->expectException(\InvalidArgumentException::class);

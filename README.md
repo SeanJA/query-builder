@@ -18,9 +18,11 @@ Install dependencies and run the suite:
 (PHP_CodeSniffer), PHP Mess Detector, and PHPStan at level 8. `composer
 analysis` runs just the last two.
 
-Coverage requires a coverage driver (Xdebug or PCOV); CI runs it with PCOV:
+Coverage requires a coverage driver (Xdebug or PCOV); CI runs it with PCOV.
+`composer coverage` generates `clover.xml` and fails unless statement and
+method coverage are both 100%:
 
-    composer coverage    # writes clover.xml
+    composer coverage
 
 Run the same suite in a container (no local PHP required):
 
